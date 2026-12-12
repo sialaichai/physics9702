@@ -1,0 +1,35 @@
+A. Classify each part of every question based on Bloom's taxonomy:
+Level	Score	Description
+1	1	Knowledge recall (define SHM, state formula)
+2	2	Comprehension (explain concept in own words)
+3	3	Application (single formula substitution)
+4	4	Analysis (multi-step, graph interpretation)
+5	5	Synthesis (cross-topic, derivation, evaluation)
+
+B. For each question, compute:Overall Difficulty = (Sum of part scores × part marks) / (Total marks). The mark for each part is indicated inside the [ ] brackets. The mark cannot be 0.
+
+C. Map the difficulty for each question
+Overall Score Range	Difficulty Band	Label
+1.00 – 1.99	Easy	Recall/Comprehension
+2.00 – 2.99	Medium-Low	Basic Application
+3.00 – 3.99	Medium	Multi-step Application
+4.00 – 4.99	Hard	Analysis
+5.00	Very Hard	Synthesis/Evaluation
+
+D. Generate the full JSON report of each question, for all the questions in the pdf file. The JSON should contain the parts with Part, Description, Level, Marks, Weighted Score for all the parts of the questions, and a summary of the Total marks, the weighted sum and the Overall Difficulty for the whole question. The description should be a short leading sentence with a few words only. e.g format 
+{
+    "filename": "2018_AJC_P2_q5.pdf",
+    "parts": [
+      {"part": "(a)(i)", "description": "Explain why resistance increases", "level": 4, "marks": 3, "weighted_score": 12},
+      {"part": "(a)(ii)", "description": "Draw ohmic line on graph", "level": 2, "marks": 1, "weighted_score": 2},
+      {"part": "(a)(iii)", "description": "Determine change in resistance", "level": 3, "marks": 2, "weighted_score": 6},
+      {"part": "(b)(i)", "description": "Explain why lamp does not operate at rated power", "level": 4, "marks": 2, "weighted_score": 8},
+      {"part": "(b)(ii)", "description": "Calculate resistance of LDR", "level": 5, "marks": 3, "weighted_score": 15}
+    ],
+    "total_marks": 11,
+    "weighted_sum": 43,
+    "overall_difficulty": 3.91
+  }
+
+
+E. Classify all the questions. List out any questions that are not classified. List out any question that has weighted score = 0 in any of the parts. It should not happen at all as the mark for the part was not read properly.
