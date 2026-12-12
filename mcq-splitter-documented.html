@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MCQ Exam PDF Splitter (OCR & Documented)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 36px auto; padding: 0 20px; color: #1f2937; line-height: 1.5; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 24px; background: #f9fafb; }
+    .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; }
+    input[type="number"], input[type="file"] { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; background: #fff; }
+    button { background: #2563eb; color: #fff; border: none; padding: 12px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; width: 100%; font-size: 1rem; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    #log { margin-top: 20px; background: #111827; color: #10b981; padding: 14px; border-radius: 6px; font-family: monospace; font-size: 0.82rem; max-height: 320px; overflow-y: auto; white-space: pre-wrap; }
+    .hint { font-size: 0.72rem; color: #6b7280; margin-top: 4px; }
+    details.docs { margin-top: 24px; border: 1px solid #e5e7eb; border-radius: 10px; background: #ffffff; padding: 16px 20px; }
+    details.docs summary { font-weight: 600; font-size: 0.95rem; cursor: pointer; color: #111827; }
+    details.docs h3 { font-size: 0.9rem; margin: 16px 0 6px; color: #1f2937; }
+    details.docs p, details.docs li { font-size: 0.85rem; color: #4b5563; margin: 4px 0; }
+    details.docs ul { padding-left: 20px; margin: 6px 0; }
+    details.docs code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 0.8rem; color: #111827; }
+  </style>
+</head>
+<body>
+  <h2>MCQ Exam PDF Splitter (with OCR)</h2>
+  <p>Masks out vertical margin text, matches sequential question starts (<strong>1, 2, 3...</strong>), skips blank pages, and downloads a ZIP.</p>
+  <div class="card">
+    <label for="pdfInput">1. Select Scanned MCQ Exam PDF</label>
+    <input type="file" id="pdfInput" accept="application/pdf">
+    <div class="controls">
+      <div>
+        <label for="minXPercent">Ignore Extreme Left (%)</label>
+        <input type="number" id="minXPercent" value="6" min="0" max="20">
+        <div class="hint">Masks vertical margin text (e.g. 0–6%).</div>
+      </div>
+      <div>
+        <label for="maxXPercent">Max Question X (%)</label>
+        <input type="number" id="maxXPercent" value="16" min="8" max="35">
+        <div class="hint">Right boundary for Q1–Q30.</div>
+      </div>
+      <div>
+        <label for="padTop">Top Padding (pts)</label>
+        <input type="number" id="padTop" value="16" min="0" max="100">
+        <div class="hint">Space kept above question #.</div>
+      </div>
+      <div>
+        <label for="footerMargin">Bottom Margin (pts)</label>
+        <input type="number" id="footerMargin" value="45" min="0" max="120">
+        <div class="hint">Trims page footers on last Q.</div>
+      </div>
+    </div>
+    <button id="processBtn" disabled>Run OCR, Split MCQ PDF & Download ZIP</button>
+    <div id="log">Loading PDF and OCR libraries...</div>
+  </div>
+
+  <!-- User Guide & Technical Documentation -->
+  <details class="docs">
+    <summary>Documentation &amp; Parameter Guide (Click to expand)</summary>
+
+    <h3>1. How It Works</h3>
+    <ul>
+      <li><strong>Local Browser Processing:</strong> Runs 100% locally in your web browser using <code>PDF.js</code>, <code>Tesseract.js</code> (OCR), <code>pdf-lib</code>, and <code>JSZip</code>. No PDF data is uploaded to external servers and zero AI tokens are consumed.</li>
+      <li><strong>Blank Page Skipping:</strong> Each page is checked for ink density (&lt; 0.2% dark pixels). Blank pages or unprinted back sheets from double-sided scanning are automatically skipped.</li>
+      <li><strong>Margin Masking:</strong> Before running OCR, white masks are painted over the extreme left edge (<code>0%</code> to <code>Ignore Extreme Left %</code>) and extreme right edge (<code>97%–100%</code>) so rotated margin text does not scramble line detection.</li>
+      <li><strong>Sequential MCQ Splitting:</strong> Detects un-parenthesized sequential question numbers (<code>1</code>, <code>2</code>, <code>3</code>... up to <code>30</code>) inside the left margin band, ignoring indented options (<code>A</code>, <code>B</code>, <code>C</code>, <code>D</code> or <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code>). Each question is cropped from its number down to just above the next question number.</li>
+      <li><strong>Output Naming:</strong> Saves each question as <code>&lt;original_filename&gt;_q1.pdf</code>, <code>&lt;original_filename&gt;_q2.pdf</code>, etc., bundled into <code>&lt;original_filename&gt;_split.zip</code>.</li>
+    </ul>
+
+    <h3>2. Parameter Controls</h3>
+    <ul>
+      <li><strong>Ignore Extreme Left (%):</strong> Default <code>6</code>. Increase if vertical margin text leaks into OCR; decrease to <code>3</code> or <code>4</code> if main question numbers sit very close to the left edge.</li>
+      <li><strong>Max Question X (%):</strong> Default <code>16</code>. Sets the right-hand boundary for detecting main question numbers while ignoring indented statement numbers (<code>1</code>, <code>2</code>, <code>3</code>) or option letters inside the question body.</li>
+      <li><strong>Top Padding (pts):</strong> Default <code>16</code>. Extra white space preserved above each question number (and used as the bottom cutoff above the next question).</li>
+      <li><strong>Bottom Margin (pts):</strong> Default <code>45</code>. Bottom page margin trimmed when a question reaches the bottom of a page or at the end of the final question.</li>
+    </ul>
+
+    <h3>3. Troubleshooting</h3>
+    <ul>
+      <li><strong>Question skipped or stopped early:</strong> Check the dark log window to see which question number failed to confirm. Slightly widen the <code>Ignore Extreme Left (%)</code> and <code>Max Question X (%)</code> window if a scanned page is slightly tilted.</li>
+      <li><strong>More than 30 questions:</strong> If you ever process a 40-question MCQ paper, open this HTML file in a text editor and change <code>30</code> in <code>qTokenRegex</code> to <code>40</code>.</li>
+    </ul>
+  </details>
+
+  <script>
+    const pdfInput = document.getElementById('pdfInput');
+    const processBtn = document.getElementById('processBtn');
+    const logEl = document.getElementById('log');
+    let selectedFile = null, libsReady = false;
+
+    const log = (msg) => { logEl.textContent += '\n' + msg; logEl.scrollTop = logEl.scrollHeight; };
+    const loadScript = (src) => new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error('Failed to load: ' + src));
+      document.head.appendChild(s);
+    });
+
+    // Build CDN base URL dynamically and load required client-side libraries
+    const cdn = ['https:/', 'cdn.jsdelivr.net', 'npm', ''].join('/');
+    const pdfJsPath = cdn + 'pdfjs-dist@3.11.174/build/';
+
+    Promise.all([
+      loadScript(pdfJsPath + 'pdf.min.js'),
+      loadScript(cdn + 'pdf-lib@1.17.1/dist/pdf-lib.min.js'),
+      loadScript(cdn + 'jszip@3.10.1/dist/jszip.min.js'),
+      loadScript(cdn + 'tesseract.js@5/dist/tesseract.min.js')
+    ]).then(() => {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = pdfJsPath + 'pdf.worker.min.js';
+      libsReady = true;
+      logEl.textContent = 'Ready! Select your scanned MCQ exam PDF above.';
+      if (selectedFile) processBtn.disabled = false;
+    }).catch((err) => {
+      logEl.textContent = 'Library Load Error: ' + err.message + '\nCheck your internet connection and refresh.';
+    });
+
+    pdfInput.addEventListener('change', (e) => {
+      selectedFile = e.target.files[0];
+      if (selectedFile) {
+        logEl.textContent = `Loaded: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+        if (libsReady) { processBtn.disabled = false; log('Click "Run OCR, Split MCQ PDF & Download ZIP" to start.'); }
+      }
+    });
+
+    processBtn.addEventListener('click', async () => {
+      if (!selectedFile || !libsReady) return;
+      processBtn.disabled = true;
+      logEl.textContent = 'Initializing OCR engine...';
+      let worker = null;
+
+      try {
+        const arrayBuffer = await selectedFile.arrayBuffer();
+        const minXRatio = parseFloat(document.getElementById('minXPercent').value) / 100;
+        const maxXRatio = parseFloat(document.getElementById('maxXPercent').value) / 100;
+        const padTop = parseFloat(document.getElementById('padTop').value);
+        const footerMargin = parseFloat(document.getElementById('footerMargin').value);
+
+        // Initialize Tesseract OCR worker in uniform text-block segmentation mode (PSM 6)
+        worker = await Tesseract.createWorker('eng');
+        await worker.setParameters({ tessedit_pageseg_mode: '6' });
+
+        const pdfJsDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+        const numPages = pdfJsDoc.numPages;
+        const pageHeights = [], blankPages = new Set(), qMarkers = [];
+
+        // Plain sequential question numbers 1..30 (never wrapped in parentheses/brackets)
+        const qTokenRegex = /^([1-9]|[12][0-9]|30)\.?$/;
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const renderScale = 2.5;
+
+        for (let p = 1; p <= numPages; p++) {
+          log(`Scanning page ${p} of ${numPages}...`);
+          const page = await pdfJsDoc.getPage(p);
+          const unscaledViewport = page.getViewport({ scale: 1.0 });
+          pageHeights.push(unscaledViewport.height);
+
+          const viewport = page.getViewport({ scale: renderScale });
+          canvas.width = viewport.width; canvas.height = viewport.height;
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          // 1. Blank page check (< 0.2% dark pixels)
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let darkPixels = 0;
+          for (let j = 0; j < imgData.length; j += 16) {
+            if (imgData[j] < 200 || imgData[j + 1] < 200 || imgData[j + 2] < 200) darkPixels++;
+          }
+          if (darkPixels / (imgData.length / 16) < 0.002) {
+            blankPages.add(p - 1);
+            log(`  Page ${p} is blank—skipping.`);
+            continue;
+          }
+
+          // 2. Mask extreme left & extreme right vertical margin text
+          ctx.fillStyle = '#FFFFFF';
+          if (minXRatio > 0) {
+            ctx.fillRect(0, 0, canvas.width * minXRatio, canvas.height);
+          }
+          ctx.fillRect(canvas.width * 0.97, 0, canvas.width * 0.03, canvas.height);
+
+          const { data } = await worker.recognize(canvas);
+
+          // 3. Inspect OCR lines for sequential question starts in [minXRatio, maxXRatio]
+          if (data.lines) {
+            for (const line of data.lines) {
+              const rawLine = line.text.trim();
+              if (!rawLine) continue;
+
+              const lineX0Ratio = line.bbox.x0 / canvas.width;
+              const lineWidth = line.bbox.x1 - line.bbox.x0;
+              const lineHeight = line.bbox.y1 - line.bbox.y0;
+
+              // Ignore vertical text artifacts
+              if (lineHeight > lineWidth * 1.5 && rawLine.length > 2) continue;
+
+              const firstToken = rawLine.split(/\s+/)[0];
+              if (lineX0Ratio >= minXRatio && lineX0Ratio <= maxXRatio && qTokenRegex.test(firstToken)) {
+                const qNum = parseInt(firstToken.replace('.', ''), 10);
+                const pdfYTop = unscaledViewport.height - (line.bbox.y0 / renderScale);
+                qMarkers.push({
+                  qNum,
+                  pageIndex: p - 1,
+                  y: pdfYTop,
+                  xPct: Math.round(lineX0Ratio * 100),
+                  snippet: rawLine.slice(0, 35)
+                });
+              }
+            }
+          }
+        }
+
+        await worker.terminate(); worker = null;
+
+        // Sort markers top-to-bottom across pages (PDF Y origin is bottom-left)
+        qMarkers.sort((a, b) => (a.pageIndex - b.pageIndex) || (b.y - a.y));
+
+        // Enforce strict sequential question numbering (1 -> 2 -> 3...)
+        const cleanQ = [];
+        let expectedNum = 1;
+        for (const m of qMarkers) {
+          if (m.qNum === expectedNum) {
+            cleanQ.push(m);
+            log(`  [Page ${m.pageIndex + 1}] Confirmed Q${m.qNum} at X=${m.xPct}% ("${m.snippet}...")`);
+            expectedNum++;
+          }
+        }
+
+        log(`\nResult: Confirmed ${cleanQ.length} sequential MCQ questions.`);
+        if (cleanQ.length === 0) {
+          log('No sequential questions found. Try adjusting "Ignore Extreme Left (%)" or "Max Question X (%)".');
+          processBtn.disabled = false; return;
+        }
+
+        // Crop PDF pages from each question start down to just above the next question start
+        const srcDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+        const zip = new JSZip();
+        const baseName = selectedFile.name.replace(/\.pdf$/i, '');
+
+        for (let i = 0; i < cleanQ.length; i++) {
+          const curr = cleanQ[i], next = cleanQ[i + 1];
+          const endPage = next ? next.pageIndex : numPages - 1;
+          const qDoc = await PDFLib.PDFDocument.create();
+
+          for (let p = curr.pageIndex; p <= endPage; p++) {
+            if (blankPages.has(p)) continue;
+            // Avoid appending an empty sliver if the next question starts right at the top of a new page
+            if (next && p === next.pageIndex && next.y >= pageHeights[p] - 60) break;
+
+            const [copiedPage] = await qDoc.copyPages(srcDoc, [p]);
+            const { width, height } = copiedPage.getSize();
+            const topY = (p === curr.pageIndex) ? Math.min(height, curr.y + padTop) : height - 30;
+            const bottomY = (next && p === next.pageIndex) ? Math.max(0, next.y + padTop) : footerMargin;
+
+            if (topY > bottomY + 10) {
+              copiedPage.setCropBox(0, bottomY, width, topY - bottomY);
+              qDoc.addPage(copiedPage);
+            }
+          }
+
+          const qBytes = await qDoc.save();
+          const fileName = `${baseName}_q${curr.qNum}.pdf`;
+          zip.file(fileName, qBytes);
+          log(`Prepared ${fileName}`);
+        }
+
+        log('Generating ZIP file...');
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(zipBlob);
+        link.download = `${baseName}_split.zip`;
+        link.click();
+        log('Done! Check your Downloads folder.');
+      } catch (err) {
+        log('Error: ' + err.message);
+        if (worker) await worker.terminate();
+      } finally {
+        processBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
